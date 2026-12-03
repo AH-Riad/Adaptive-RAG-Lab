@@ -152,82 +152,85 @@ def main():
         adaptive_retrieval_orchestrator=orchestrator
     )
 
-    runner = BEIRBenchmarkRunner(
+    query_ids = list(queries.keys())
+    if not query_ids:
+        raise RuntimeError("FiQA test split contains no queries.")
+    if set(query_ids) != set(qrels):
+        missing_qrels = set(query_ids) - set(qrels)
+        missing_queries = set(qrels) - set(query_ids)
+        raise RuntimeError(
+            "FiQA test query/qrels mismatch: "
+            f"{len(missing_qrels)} queries without qrels, "
+            f"{len(missing_queries)} qrels without queries."
+        )
+
+    runner_10 = BEIRBenchmarkRunner(
         queries=queries,
-        qrels=qrels
+        qrels=qrels,
+        fixed_baseline_top_k=10,
+    )
+    runner_15 = BEIRBenchmarkRunner(
+        queries=queries,
+        qrels=qrels,
+        fixed_baseline_top_k=15,
     )
 
-    print(
-        "\nRunning Dense..."
+    print("\nRunning fixed baselines at K=10...")
+    dense_10_results = runner_10.evaluate_retriever(
+        name="Dense@10",
+        retriever=dense,
+        query_ids=query_ids,
+    )
+    bm25_10_results = runner_10.evaluate_retriever(
+        name="BM25S@10",
+        retriever=bm25s,
+        query_ids=query_ids,
+    )
+    hybrid_10_results = runner_10.evaluate_retriever(
+        name="Hybrid@10",
+        retriever=hybrid,
+        query_ids=query_ids,
     )
 
-    dense_results = (
-        runner.evaluate_retriever(
-            name="Dense",
-            retriever=dense,
-            query_ids=list(
-                queries.keys()
-            )
-        )
+    print("\nRunning fixed baselines at K=15...")
+    dense_15_results = runner_15.evaluate_retriever(
+        name="Dense@15",
+        retriever=dense,
+        query_ids=query_ids,
+    )
+    bm25_15_results = runner_15.evaluate_retriever(
+        name="BM25S@15",
+        retriever=bm25s,
+        query_ids=query_ids,
+    )
+    hybrid_15_results = runner_15.evaluate_retriever(
+        name="Hybrid@15",
+        retriever=hybrid,
+        query_ids=query_ids,
     )
 
-    print(
-        "Running BM25S..."
-    )
-
-    bm25_results = (
-        runner.evaluate_retriever(
-            name="BM25S",
-            retriever=bm25s,
-            query_ids=list(
-                queries.keys()
-            )
-        )
-    )
-
-    print(
-        "Running Hybrid..."
-    )
-
-    hybrid_results = (
-        runner.evaluate_retriever(
-            name="Hybrid",
-            retriever=hybrid,
-            query_ids=list(
-                queries.keys()
-            )
-        )
-    )
-
-    print(
-        "Running D²RAG..."
-    )
-
-    d2rag_results = (
-        runner.evaluate_d2rag(
-            engine=d2rag,
-            query_ids=list(
-                queries.keys()
-            )
-        )
+    print("\nRunning D2RAG with the frozen V7 policy...")
+    d2rag_results = runner_10.evaluate_d2rag(
+        engine=d2rag,
+        query_ids=query_ids,
     )
 
     results = (
-        dense_results
-        +
-        bm25_results
-        +
-        hybrid_results
-        +
-        d2rag_results
+        dense_10_results
+        + bm25_10_results
+        + hybrid_10_results
+        + dense_15_results
+        + bm25_15_results
+        + hybrid_15_results
+        + d2rag_results
     )
 
-    summary = runner.summarize(
+    summary = runner_10.summarize(
         results
     )
 
     print("\n" + "=" * 60)
-    print("FULL FIQA RESULTS")
+    print("FIQA V7 TEST RESULTS: FIXED K=10/K=15 VS ADAPTIVE D2RAG")
     print("=" * 60)
 
     for system, values in (
@@ -287,11 +290,9 @@ def main():
             round(values["ndcg_at_10"], 4)
         )
 
-    path = runner.save(
+    path = runner_10.save(
         results,
-        filename=(
-            "fiqa_d2rag_v7_test_results.json"
-        )
+        filename="fiqa_v7_test_results_k10_k15.json"
     )
 
     print(
