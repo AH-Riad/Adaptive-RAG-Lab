@@ -35,8 +35,9 @@ class AdaptiveRetrievalOrchestrator(Component):
             else EvidenceAssessor(
                 calibrated_model_path=(
                     "results/logs/"
-                    "fiqa_dev_evidence_calibrator_v1.json"
-                )
+                    "fiqa_train_evidence_calibrator_v2.json"
+                ),
+                require_calibrated_model=True,
             )
         )
         self.feedback_controller = (
@@ -45,13 +46,51 @@ class AdaptiveRetrievalOrchestrator(Component):
             else FeedbackController(
                 policy_path=(
                     "results/logs/"
-                    "fiqa_dev_action_policy_v5_1.json"
+                    "fiqa_dev_action_policy_v7.json"
                 ),
-                minimum_samples=5
+                minimum_samples=8,
+                expected_policy_version="v7",
             )
         )
         self.max_retries = max_retries
         self.strict_top_k_integrity = strict_top_k_integrity
+        self._validate_calibrator_policy_alignment()
+
+    def _validate_calibrator_policy_alignment(self):
+        """Reject a V7 policy trained against a different evidence calibrator."""
+        calibrator_sha256 = getattr(
+            self.evidence_assessor,
+            "calibrator_sha256",
+            None,
+        )
+        if not calibrator_sha256:
+            return
+
+        policy = getattr(self.feedback_controller, "policy", None)
+        if not isinstance(policy, dict):
+            raise RuntimeError(
+                "A loaded V2 evidence calibrator requires a loaded V7 policy."
+            )
+
+        policy_calibrator = policy.get("evidence_calibrator")
+        if not isinstance(policy_calibrator, dict):
+            raise RuntimeError(
+                "The loaded V7 policy has no evidence-calibrator provenance. "
+                "Rebuild it with build_fiqa_action_policy_v7.py."
+            )
+
+        if policy_calibrator.get("version") != "v2":
+            raise RuntimeError(
+                "The loaded V7 policy was not built with evidence calibrator "
+                "v2. Rebuild the V7 policy."
+            )
+
+        if policy_calibrator.get("sha256") != calibrator_sha256:
+            raise RuntimeError(
+                "The V7 policy was built against a different evidence "
+                "calibrator. Rebuild the V7 policy after building the V2 "
+                "evidence calibrator."
+            )
 
     def run(self, context):
         context.add_event("adaptive_retrieval_started")
@@ -69,6 +108,18 @@ class AdaptiveRetrievalOrchestrator(Component):
             self._planner_confidence_value(initial_plan)
         )
         context.decision_report["attempt_history"] = []
+        controller = self.feedback_controller
+        context.decision_report["feedback_policy"] = {
+            "controller_version": getattr(
+                controller, "CONTROLLER_VERSION", None
+            ),
+            "policy_version": getattr(controller, "policy_version", None),
+            "policy_path": str(getattr(controller, "policy_path", "")),
+            "policy_sha256": getattr(controller, "policy_sha256", None),
+        }
+        context.decision_report["evidence_calibrator"] = dict(
+            getattr(self.evidence_assessor, "calibrator_provenance", {}) or {}
+        )
         context.decision_report["strategy_transitions"] = []
         context.decision_report["feedback_history"] = []
         context.decision_report["retrieval_integrity"] = []

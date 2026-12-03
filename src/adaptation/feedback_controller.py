@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -9,7 +10,50 @@ from src.assessment.evidence_features import EvidenceFeatureExtractor
 class FeedbackController(Component):
     """Runtime controller for the frozen diagnosis-first D²RAG policy."""
 
+    CONTROLLER_VERSION = "v7"
+    V7_POLICY_TYPE = (
+        "diagnosis_first_hierarchical_failure_conditioned_policy"
+    )
+    V7_REQUIRED_SECTIONS = (
+        "strategy_policy",
+        "topk_policy",
+        "combined_policy",
+        "strategy_backoff_query_type",
+        "strategy_backoff_strategy",
+        "strategy_backoff_diagnosis",
+        "topk_backoff_query_type",
+        "topk_backoff_strategy",
+        "topk_backoff_diagnosis",
+        "combined_backoff_query_type",
+        "combined_backoff_strategy",
+        "combined_backoff_diagnosis",
+    )
+    V7_BACKOFF_LEVELS = (
+        (
+            "exact",
+            "query_type,current_strategy,confidence_bucket,diagnosis,current_top_k",
+            8,
+        ),
+        (
+            "query_type",
+            "query_type,current_strategy,diagnosis,current_top_k",
+            20,
+        ),
+        (
+            "strategy",
+            "current_strategy,diagnosis,current_top_k",
+            30,
+        ),
+        (
+            "diagnosis",
+            "diagnosis,current_top_k",
+            40,
+        ),
+    )
+
     SUPPORTED_TOP_K = (3, 5, 8, 10, 15)
+    RANK_OVERLAP_DISAGREEMENT_THRESHOLD = 0.50
+    NORMALIZED_RANK_GAP_UNCERTAINTY_THRESHOLD = 0.50
 
     ACTION_COSTS = {
         "keep": 0.0,
@@ -40,18 +84,109 @@ class FeedbackController(Component):
         policy_path: str,
         minimum_samples: int = 8,
         minimum_improvement: float = 0.02,
+        expected_policy_version=None,
     ):
         self.policy_path = Path(policy_path)
         self.minimum_samples = int(minimum_samples)
         self.minimum_improvement = float(minimum_improvement)
+        self.expected_policy_version = expected_policy_version
+        self.policy_version = None
+        self.policy_sha256 = None
         self.feature_extractor = EvidenceFeatureExtractor()
         self.policy = self._load_policy()
 
+    def _validate_v7_policy(self, policy):
+        if policy.get("dataset") != "fiqa" or policy.get("split") != "dev":
+            raise ValueError("V7 policy must be built from the FiQA dev split.")
+
+        if policy.get("policy_type") != self.V7_POLICY_TYPE:
+            raise ValueError("Unexpected V7 policy_type.")
+
+        expected_state_definition = [
+            "query_type",
+            "current_strategy",
+            "confidence_bucket",
+            "diagnosis",
+            "current_top_k",
+        ]
+        if policy.get("state_definition") != expected_state_definition:
+            raise ValueError("V7 policy state_definition does not match controller.")
+
+        if policy.get("supported_top_k") != list(self.SUPPORTED_TOP_K):
+            raise ValueError("V7 policy supported_top_k does not match controller.")
+
+        missing_sections = [
+            name for name in self.V7_REQUIRED_SECTIONS
+            if name not in policy
+        ]
+        if missing_sections:
+            raise ValueError(
+                "V7 policy is missing required sections: "
+                + ", ".join(missing_sections)
+            )
+
+        invalid_sections = [
+            name for name in self.V7_REQUIRED_SECTIONS
+            if not isinstance(policy.get(name), dict)
+        ]
+        if invalid_sections:
+            raise ValueError(
+                "V7 policy sections must be JSON objects: "
+                + ", ".join(invalid_sections)
+            )
+
+        backoff_levels = policy.get("backoff_levels")
+        if not isinstance(backoff_levels, list):
+            raise ValueError("V7 policy must declare backoff_levels.")
+
+        observed_levels = tuple(
+            (
+                item.get("name"),
+                item.get("key"),
+                item.get("minimum_support"),
+            )
+            for item in backoff_levels
+            if isinstance(item, dict)
+        )
+        if observed_levels != self.V7_BACKOFF_LEVELS:
+            raise ValueError("V7 policy backoff levels do not match controller.")
+
     def _load_policy(self):
-        if not self.policy_path.exists():
+        if not self.policy_path.is_file():
+            if self.expected_policy_version is not None:
+                raise FileNotFoundError(
+                    f"Required {self.expected_policy_version} policy artifact "
+                    f"not found: {self.policy_path}"
+                )
             return None
-        with self.policy_path.open("r", encoding="utf-8") as file:
-            return json.load(file)
+
+        raw = self.policy_path.read_bytes()
+        try:
+            policy = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(
+                f"Invalid JSON policy artifact: {self.policy_path}"
+            ) from exc
+
+        if not isinstance(policy, dict):
+            raise ValueError("Policy artifact must contain a JSON object.")
+
+        if (
+            self.expected_policy_version is not None
+            and policy.get("version") != self.expected_policy_version
+        ):
+            raise ValueError(
+                "Policy version mismatch: "
+                f"expected {self.expected_policy_version!r}, "
+                f"found {policy.get('version')!r}."
+            )
+
+        if self.expected_policy_version == "v7":
+            self._validate_v7_policy(policy)
+
+        self.policy_version = policy.get("version")
+        self.policy_sha256 = hashlib.sha256(raw).hexdigest()
+        return policy
 
     @staticmethod
     def _confidence_bucket(confidence):
@@ -94,12 +229,26 @@ class FeedbackController(Component):
         return str((diagnosis, top_k))
 
     def _record_is_supported(self, record, minimum_support):
-        if record is None:
+        if not isinstance(record, dict):
             return False
-        samples = int(record.get("samples", 0))
-        if samples < minimum_support:
+
+        selected_action = record.get("selected_action")
+        candidates = record.get("candidates")
+        if not isinstance(selected_action, str) or not selected_action:
             return False
-        return "selected_action" in record
+        if not isinstance(candidates, dict):
+            return False
+
+        candidate = candidates.get(selected_action)
+        if not isinstance(candidate, dict):
+            return False
+
+        try:
+            action_support = int(candidate.get("count", 0))
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+        return action_support >= minimum_support
 
     def _get_hierarchical_record(
         self,
@@ -213,6 +362,9 @@ class FeedbackController(Component):
         if support < self.minimum_samples:
             return None
 
+        if action != "keep" and record.get("policy_eligible") is not True:
+            return None
+
         if not self._validate_action(action, current_strategy, current_top_k):
             return None
 
@@ -304,18 +456,36 @@ class FeedbackController(Component):
         if query_type == "comparison" and strategy == "hybrid" and top_k < 10:
             return "comparison_coverage_risk", "Comparison query may require broader retrieval coverage."
 
-        disagreement = features.get("dense_bm25_agreement")
-        if disagreement is not None and 0.0 < disagreement < 0.50:
-            return "retrieval_disagreement", "Dense and lexical retrieval signals disagree strongly."
+        rank_overlap = features.get("dense_bm25_rank_overlap")
+        if (
+            strategy == "hybrid"
+            and rank_overlap is not None
+            and rank_overlap < self.RANK_OVERLAP_DISAGREEMENT_THRESHOLD
+        ):
+            return (
+                "retrieval_disagreement",
+                "Fewer than half of the fused Top-K candidates are shared by "
+                "the dense and lexical rankings.",
+            )
 
-        score_coverage = getattr(evidence, "coverage", 0.0)
-        if score_coverage < 0.50 and evidence.retrieved_count >= 3:
-            return "coverage_gap", "Retrieved evidence has insufficient score-based coverage."
+        if evidence.retrieved_count < top_k:
+            return (
+                "coverage_gap",
+                "The retrieval backend returned fewer documents than requested.",
+            )
 
-        top1 = features.get("top1_score", 0.0)
-        top1_top2_gap = features.get("top1_top2_gap", 0.0)
-        if top1 >= 0.45 and top1_top2_gap < 0.05:
-            return "ranking_uncertainty", "Top-ranked evidence is weakly separated from the next result."
+        top1_top2_gap = float(features.get("top1_top2_gap", 0.0))
+        score_std = max(float(features.get("score_std", 0.0)), 1e-8)
+        normalized_rank_gap = top1_top2_gap / score_std
+        if (
+            normalized_rank_gap
+            < self.NORMALIZED_RANK_GAP_UNCERTAINTY_THRESHOLD
+        ):
+            return (
+                "ranking_uncertainty",
+                "The top-ranked evidence is weakly separated relative to "
+                "the score distribution.",
+            )
 
         if confidence < 0.25:
             return "very_weak_evidence", "Calibrated evidence confidence is very low."

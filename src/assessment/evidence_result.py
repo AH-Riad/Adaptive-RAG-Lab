@@ -25,6 +25,8 @@ class EvidenceResult:
 
     recommendations: list[str] = field(default_factory=list)
 
+    acceptance_mode: str = "heuristic_dual_gate"
+
     def to_dict(self) -> dict:
         return {
             "accepted": self.accepted,
@@ -34,6 +36,7 @@ class EvidenceResult:
             "retrieved_count": self.retrieved_count,
             "relevant_count": self.relevant_count,
             "threshold": self.threshold,
+            "acceptance_mode": self.acceptance_mode,
             "reasons": self.reasons,
             "recommendations": self.recommendations,
         }

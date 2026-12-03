@@ -3,19 +3,30 @@ from pathlib import Path
 
 from src.core.adaptive_context import AdaptiveContext
 from src.evaluation.metrics import RetrievalMetrics
+from src.assessment.evidence_target import (
+    minimum_evidence_count,
+    sufficient_evidence_label,
+)
 
 
 class BEIRBenchmarkRunner:
+
+    PRIMARY_CUTOFF = RetrievalMetrics.PRIMARY_RANKING_CUTOFF
 
     def __init__(
         self,
         queries,
         qrels,
-        output_dir="results"
+        output_dir="results",
+        fixed_baseline_top_k=10,
     ):
+
+        if not isinstance(fixed_baseline_top_k, int) or fixed_baseline_top_k < 1:
+            raise ValueError("fixed_baseline_top_k must be a positive integer")
 
         self.queries = queries
         self.qrels = qrels
+        self.fixed_baseline_top_k = fixed_baseline_top_k
 
         self.output_dir = Path(
             output_dir
@@ -50,43 +61,43 @@ class BEIRBenchmarkRunner:
             relevant_scores.keys()
         )
 
-        precision = (
-            RetrievalMetrics.precision_at_k(
-                retrieved_ids,
-                relevant_ids,
-                5
-            )
+        precision_at_5 = RetrievalMetrics.precision_at_k(
+            retrieved_ids, relevant_ids, 5
+        )
+        recall_at_5 = RetrievalMetrics.recall_at_k(
+            retrieved_ids, relevant_ids, 5
+        )
+        mrr_at_5 = RetrievalMetrics.reciprocal_rank_at_k(
+            retrieved_ids, relevant_ids, 5
+        )
+        ndcg_at_5 = RetrievalMetrics.ndcg_at_k(
+            retrieved_ids, relevant_scores, 5
         )
 
-        recall = (
-            RetrievalMetrics.recall_at_k(
-                retrieved_ids,
-                relevant_ids,
-                5
-            )
+        precision_at_10 = RetrievalMetrics.precision_at_k(
+            retrieved_ids, relevant_ids, self.PRIMARY_CUTOFF
         )
-
-        mrr = (
-            RetrievalMetrics.reciprocal_rank_at_k(
-                retrieved_ids,
-                relevant_ids,
-                5
-            )
+        recall_at_10 = RetrievalMetrics.recall_at_k(
+            retrieved_ids, relevant_ids, self.PRIMARY_CUTOFF
         )
-
-        ndcg = (
-            RetrievalMetrics.ndcg_at_k(
-                retrieved_ids,
-                relevant_scores,
-                5
-            )
+        mrr_at_10 = RetrievalMetrics.reciprocal_rank_at_k(
+            retrieved_ids, relevant_ids, self.PRIMARY_CUTOFF
+        )
+        ndcg_at_10 = RetrievalMetrics.ndcg_at_k(
+            retrieved_ids, relevant_scores, self.PRIMARY_CUTOFF
         )
 
         return {
-            "precision_at_5": precision,
-            "recall_at_5": recall,
-            "mrr_at_5": mrr,
-            "ndcg_at_5": ndcg
+            "precision_at_5": precision_at_5,
+            "recall_at_5": recall_at_5,
+            "mrr_at_5": mrr_at_5,
+            "ndcg_at_5": ndcg_at_5,
+            "precision_at_10": precision_at_10,
+            "recall_at_10": recall_at_10,
+            "mrr_at_10": mrr_at_10,
+            "ndcg_at_10": ndcg_at_10,
+            "primary_metric": "ndcg_at_10",
+            "primary_cutoff": self.PRIMARY_CUTOFF,
         }
 
     def evaluate_retriever(
@@ -110,9 +121,17 @@ class BEIRBenchmarkRunner:
                 query_id
             ]
 
-            result = retriever.retrieve(
-                query
-            )
+            original_top_k = getattr(retriever, "top_k", None)
+            baseline_top_k = None
+            try:
+                if original_top_k is not None:
+                    retriever.top_k = self.fixed_baseline_top_k
+                    baseline_top_k = self.fixed_baseline_top_k
+
+                result = retriever.retrieve(query)
+            finally:
+                if original_top_k is not None:
+                    retriever.top_k = original_top_k
 
             retrieved_ids = [
                 chunk.chunk_id
@@ -140,11 +159,9 @@ class BEIRBenchmarkRunner:
                 "final_strategy":
                     name.lower(),
 
-                "initial_top_k":
-                    5,
+                "initial_top_k": baseline_top_k,
 
-                "final_top_k":
-                    5,
+                "final_top_k": baseline_top_k,
 
                 "planner_confidence":
                     1.0,
@@ -216,6 +233,21 @@ class BEIRBenchmarkRunner:
             evidence = (
                 context.evidence_result
             )
+            query_analysis = getattr(context, "query_analysis", None) or {}
+            query_type = query_analysis.get("query_type", "ambiguous")
+            relevance_scores = self.qrels.get(query_id, {})
+            actual_sufficient_evidence = sufficient_evidence_label(
+                retrieved_ids, relevance_scores, query_type
+            )
+            qrels_relevant_retrieved_count = len(
+                set(retrieved_ids)
+                & {
+                    document_id
+                    for document_id, grade in relevance_scores.items()
+                    if float(grade) > 0.0
+                }
+            )
+            required_evidence_count = minimum_evidence_count(query_type)
 
             transitions = (
                 report.get(
@@ -274,6 +306,20 @@ class BEIRBenchmarkRunner:
                     if evidence is not None
                     else False,
 
+                "actual_sufficient_evidence": actual_sufficient_evidence,
+                "qrels_relevant_retrieved_count": qrels_relevant_retrieved_count,
+                "required_evidence_count": required_evidence_count,
+                "acceptance_mode": (
+                    getattr(evidence, "acceptance_mode", "unknown")
+                    if evidence is not None
+                    else "unknown"
+                ),
+
+                "evidence_calibrator": report.get(
+                    "evidence_calibrator",
+                    {},
+                ),
+
                 "attempts":
                     report.get(
                         "retrieval_attempts",
@@ -308,55 +354,33 @@ class BEIRBenchmarkRunner:
 
         summary = {}
 
+        metric_keys = (
+            "precision_at_5",
+            "recall_at_5",
+            "mrr_at_5",
+            "ndcg_at_5",
+            "precision_at_10",
+            "recall_at_10",
+            "mrr_at_10",
+            "ndcg_at_10",
+        )
+
         for system, rows in (
             systems.items()
         ):
 
             count = len(rows)
+            if count == 0:
+                continue
 
             summary[system] = {
-                "queries":
-                    count,
-
-                "precision_at_5": (
-                    sum(
-                        row[
-                            "precision_at_5"
-                        ]
-                        for row in rows
-                    )
-                    / count
-                ),
-
-                "recall_at_5": (
-                    sum(
-                        row[
-                            "recall_at_5"
-                        ]
-                        for row in rows
-                    )
-                    / count
-                ),
-
-                "mrr_at_5": (
-                    sum(
-                        row[
-                            "mrr_at_5"
-                        ]
-                        for row in rows
-                    )
-                    / count
-                ),
-
-                "ndcg_at_5": (
-                    sum(
-                        row[
-                            "ndcg_at_5"
-                        ]
-                        for row in rows
-                    )
-                    / count
-                )
+                "queries": count,
+                **{
+                    metric: sum(row[metric] for row in rows) / count
+                    for metric in metric_keys
+                },
+                "primary_metric": "ndcg_at_10",
+                "primary_cutoff": self.PRIMARY_CUTOFF,
             }
 
         return summary

@@ -677,6 +677,7 @@ class FailureConditionedActionPolicyBuilder:
         minimum_gain: float = 0.03,
         minimum_query_support: int = 5,
         calibrator_path: str = "results/logs/fiqa_dev_evidence_calibrator_v1.json",
+        require_calibrated_model: bool = False,
     ):
         self.output_path = Path(output_path)
         self.cost_weight = float(cost_weight)
@@ -685,7 +686,8 @@ class FailureConditionedActionPolicyBuilder:
         self.feature_extractor = EvidenceFeatureExtractor()
         self.decision_engine = DecisionEngine()
         self.evidence_assessor = EvidenceAssessor(
-            calibrated_model_path=calibrator_path
+            calibrated_model_path=calibrator_path,
+            require_calibrated_model=require_calibrated_model,
         )
 
     @staticmethod

@@ -1,0 +1,248 @@
+{
+  "artifact_path": "results\\logs\\fiqa_train_evidence_calibrator_v2.json",
+  "artifact_sha256": "bba01062f8d6bfa3a6ff9d9e5c6318e18ea0fe60445cf621c278d356a15e2a2d",
+  "artifact_version": "v2",
+  "data_manifest": [
+    {
+      "path": "datasets/external/fiqa/corpus.jsonl",
+      "sha256": "ff593e4df9933955dc3af83be0c3fa28ac7465f627e08c2e53593e734d506517",
+      "size_bytes": 47949497
+    },
+    {
+      "path": "datasets/external/fiqa/queries.jsonl",
+      "sha256": "eede1e61d4a0188940239b53ebc2da91f577a6a34679c812d1eb9090c29877bc",
+      "size_bytes": 706247
+    },
+    {
+      "path": "datasets/external/fiqa/qrels/train.tsv",
+      "sha256": "e46a99529aa61b12e086a5c057e4e0ecaeda9502e53d5fe855efce778f1ec59a",
+      "size_bytes": 209842
+    },
+    {
+      "path": "datasets/external/fiqa/qrels/dev.tsv",
+      "sha256": "03b27e547cd29dc721c3b93ce8ddd70df6b2d0ce954d8ef3659d386e8cd72c11",
+      "size_bytes": 18327
+    },
+    {
+      "path": "datasets/processed/fiqa_all-MiniLM-L6-v2_embeddings.npy",
+      "sha256": "7b4e57b2ef153c6513c30c269e07b0fa052d2d508a8d5d762eed60ebaf185db6",
+      "size_bytes": 88532096
+    },
+    {
+      "path": "datasets/processed/fiqa_all-MiniLM-L6-v2_embedding_metadata.pkl",
+      "sha256": "15af42785f2705aea6faa2ec92ecb4e5ecece6275f3a3e7d10e523ffeea24efe",
+      "size_bytes": 508292
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_metadata.pkl",
+      "sha256": "c7e9b2acd622fcbfa16c2cde7569c61b5f2bc2bf482b39fb010116b7642c5f95",
+      "size_bytes": 508235
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_index/data.csc.index.npy",
+      "sha256": "391eab4bf2f5a55658217869c98400f5d33ad9dc2916015a6e8b000fbc101d73",
+      "size_bytes": 15200652
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_index/indices.csc.index.npy",
+      "sha256": "8393d24d0d1bf993b9a341efece1c8083f87fc646b27a9947e44ef6676269fdd",
+      "size_bytes": 15200652
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_index/indptr.csc.index.npy",
+      "sha256": "b4bb1318c3310983179086da77bbbbe932334050a6aad790b07fbeb236ae752c",
+      "size_bytes": 642400
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_index/params.index.json",
+      "sha256": "7d4a38c336da258c199f5bf2dee76ecc9e3a67da78c188ed04bb5ba9d6d995cd",
+      "size_bytes": 235
+    },
+    {
+      "path": "datasets/processed/fiqa_bm25s_index/vocab.index.json",
+      "sha256": "e46db824e32d788dbae3939747fc3ca14108d8d93afd166a46b2541774cba56e",
+      "size_bytes": 1376601
+    }
+  ],
+  "dataset": "fiqa",
+  "development": {
+    "base_retrieval_calls_per_query": 2,
+    "hybrid_fusions_per_query": 5,
+    "negative_samples": 4707,
+    "positive_rate": 0.3724,
+    "positive_samples": 2793,
+    "query_count": 500,
+    "sample_count": 7500,
+    "split": "dev",
+    "strategies": [
+      "dense",
+      "bm25",
+      "hybrid"
+    ],
+    "top_k_values": [
+      3,
+      5,
+      8,
+      10,
+      15
+    ],
+    "unique_query_groups": 500
+  },
+  "development_probability_metrics": {
+    "average_precision": 0.6743917905818141,
+    "baseline_brier_score": 0.23374440477502298,
+    "baseline_log_loss": 0.6602764273715694,
+    "baseline_probability": 0.3775151515151515,
+    "bins": [
+      {
+        "absolute_gap": 0.008464371565265527,
+        "count": 978,
+        "lower": 0.0,
+        "mean_probability": 0.06674658015422258,
+        "observed_positive_rate": 0.05828220858895705,
+        "upper": 0.1
+      },
+      {
+        "absolute_gap": 0.014771207837533162,
+        "count": 1174,
+        "lower": 0.1,
+        "mean_probability": 0.15020562010329125,
+        "observed_positive_rate": 0.1354344122657581,
+        "upper": 0.2
+      },
+      {
+        "absolute_gap": 0.018448776963617547,
+        "count": 1273,
+        "lower": 0.2,
+        "mean_probability": 0.24785130159097787,
+        "observed_positive_rate": 0.2663000785545954,
+        "upper": 0.3
+      },
+      {
+        "absolute_gap": 0.0020125179315249597,
+        "count": 908,
+        "lower": 0.3,
+        "mean_probability": 0.3500301390768994,
+        "observed_positive_rate": 0.34801762114537443,
+        "upper": 0.4
+      },
+      {
+        "absolute_gap": 0.0006870430868941013,
+        "count": 849,
+        "lower": 0.4,
+        "mean_probability": 0.45043192039956054,
+        "observed_positive_rate": 0.45111896348645464,
+        "upper": 0.5
+      },
+      {
+        "absolute_gap": 0.008875148462167193,
+        "count": 835,
+        "lower": 0.5,
+        "mean_probability": 0.5492086838731621,
+        "observed_positive_rate": 0.5580838323353293,
+        "upper": 0.6
+      },
+      {
+        "absolute_gap": 0.01028622959563652,
+        "count": 724,
+        "lower": 0.6,
+        "mean_probability": 0.6471723339402751,
+        "observed_positive_rate": 0.6574585635359116,
+        "upper": 0.7
+      },
+      {
+        "absolute_gap": 0.0036138137165163675,
+        "count": 514,
+        "lower": 0.7,
+        "mean_probability": 0.7468044751951156,
+        "observed_positive_rate": 0.7431906614785992,
+        "upper": 0.8
+      },
+      {
+        "absolute_gap": 0.04528049715612248,
+        "count": 232,
+        "lower": 0.8,
+        "mean_probability": 0.8340298476714637,
+        "observed_positive_rate": 0.8793103448275862,
+        "upper": 0.9
+      },
+      {
+        "absolute_gap": 0.08183700292545981,
+        "count": 13,
+        "lower": 0.9,
+        "mean_probability": 0.927990849079306,
+        "observed_positive_rate": 0.8461538461538461,
+        "upper": 1.0
+      }
+    ],
+    "brier_score": 0.17908062517899237,
+    "brier_skill_score": 0.23386133947738363,
+    "ece_binning": "equal_width",
+    "expected_calibration_error": 0.010639993086809034,
+    "log_loss": 0.5328218972977947,
+    "number_of_bins": 10,
+    "positive_rate": 0.3724,
+    "roc_auc": 0.7866585185839344,
+    "sample_count": 7500
+  },
+  "grouped_fit": {
+    "calibration_fraction": 0.2,
+    "calibration_method": "Platt scaling on held-out query groups",
+    "calibration_positive_rate": 0.37993939393939397,
+    "calibration_query_group_count": 1100,
+    "calibration_query_group_sha256": "a3673217e509c0263420dce624d37b33896d83ed104e3cf0c99ea67e5406e27b",
+    "calibration_sample_count": 16500,
+    "positive_rate": 0.3769090909090909,
+    "query_group_count": 4400,
+    "random_state": 42,
+    "sample_count": 66000,
+    "split_method": "GroupShuffleSplit",
+    "training_query_group_sha256": "3b272dd4bc49244e8a1aa6a151b9c3ba51bbf97efd7593754e8eda5df12a2715"
+  },
+  "label_definition": "At least the query-type-specific minimum number of retrieved documents has a strictly positive BEIR qrels relevance grade at the evaluated Top-K. The minimum is two for comparison, multi_hop, and semantic queries; one otherwise.",
+  "package_versions": {
+    "beir": "2.2.0",
+    "bm25s": "0.3.10",
+    "numpy": "2.5.1",
+    "scikit-learn": "1.9.0",
+    "sentence-transformers": "5.6.1"
+  },
+  "test_split_used": false,
+  "threshold_selection": {
+    "f1": 0.6529508935275566,
+    "false_negative": 619,
+    "false_positive": 1692,
+    "objective": "f1",
+    "positive_rate": 0.3724,
+    "precision": 0.5623383341955509,
+    "recall": 0.778374507697816,
+    "sample_count": 7500,
+    "threshold": 0.32272335665215873,
+    "true_negative": 3015,
+    "true_positive": 2174
+  },
+  "train_dev_query_overlap_count": 0,
+  "training": {
+    "base_retrieval_calls_per_query": 2,
+    "hybrid_fusions_per_query": 5,
+    "negative_samples": 51355,
+    "positive_rate": 0.3775151515151515,
+    "positive_samples": 31145,
+    "query_count": 5500,
+    "sample_count": 82500,
+    "split": "train",
+    "strategies": [
+      "dense",
+      "bm25",
+      "hybrid"
+    ],
+    "top_k_values": [
+      3,
+      5,
+      8,
+      10,
+      15
+    ],
+    "unique_query_groups": 5500
+  }
+}

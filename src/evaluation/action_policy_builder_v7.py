@@ -12,6 +12,19 @@ class DiagnosisFirstActionPolicyBuilder(FailureConditionedActionPolicyBuilder):
 
     VERSION = "v7"
     SUPPORTED_TOP_K = (3, 5, 8, 10, 15)
+    DIAGNOSIS_PRIORITY = (
+        "no_evidence",
+        "lexical_strategy_mismatch",
+        "semantic_strategy_mismatch",
+        "ambiguous_strategy_risk",
+        "comparison_coverage_risk",
+        "retrieval_disagreement",
+        "coverage_gap",
+        "ranking_uncertainty",
+        "very_weak_evidence",
+        "weak_evidence",
+        "uncertain_failure",
+    )
 
     EXACT_MIN_SUPPORT = 8
     QUERY_TYPE_BACKOFF_MIN_SUPPORT = 20
@@ -21,6 +34,23 @@ class DiagnosisFirstActionPolicyBuilder(FailureConditionedActionPolicyBuilder):
     MIN_GAIN = 0.02
     MIN_WIN_RATE = 0.55
     MAX_HARM_RATE = 0.25
+    RANK_OVERLAP_DISAGREEMENT_THRESHOLD = 0.50
+    NORMALIZED_RANK_GAP_UNCERTAINTY_THRESHOLD = 0.50
+
+    def __init__(
+        self,
+        output_path,
+        cost_weight: float = 0.10,
+        calibrator_path: str = (
+            "results/logs/fiqa_train_evidence_calibrator_v2.json"
+        ),
+    ):
+        super().__init__(
+            output_path=output_path,
+            cost_weight=cost_weight,
+            calibrator_path=calibrator_path,
+            require_calibrated_model=True,
+        )
 
     @classmethod
     def _diagnose(
@@ -59,26 +89,35 @@ class DiagnosisFirstActionPolicyBuilder(FailureConditionedActionPolicyBuilder):
                 "Comparison queries may require broader evidence coverage.",
             )
 
-        disagreement = features.get("dense_bm25_agreement")
-        if disagreement is not None and 0.0 < disagreement < 0.50:
+        rank_overlap = features.get("dense_bm25_rank_overlap")
+        if (
+            strategy == "hybrid"
+            and rank_overlap is not None
+            and rank_overlap < cls.RANK_OVERLAP_DISAGREEMENT_THRESHOLD
+        ):
             return (
                 "retrieval_disagreement",
-                "Dense and lexical retrieval signals disagree strongly.",
+                "Fewer than half of the fused Top-K candidates are shared by "
+                "the dense and lexical rankings.",
             )
 
-        score_coverage = getattr(evidence, "coverage", 0.0)
-        if score_coverage < 0.50 and evidence.retrieved_count >= 3:
+        if evidence.retrieved_count < top_k:
             return (
                 "coverage_gap",
-                "Retrieved evidence has insufficient score-based coverage.",
+                "The retrieval backend returned fewer documents than requested.",
             )
 
-        top1 = features.get("top1_score", 0.0)
-        top1_top2_gap = features.get("top1_top2_gap", 0.0)
-        if top1 >= 0.45 and top1_top2_gap < 0.05:
+        top1_top2_gap = float(features.get("top1_top2_gap", 0.0))
+        score_std = max(float(features.get("score_std", 0.0)), 1e-8)
+        normalized_rank_gap = top1_top2_gap / score_std
+        if (
+            normalized_rank_gap
+            < cls.NORMALIZED_RANK_GAP_UNCERTAINTY_THRESHOLD
+        ):
             return (
                 "ranking_uncertainty",
-                "Top-ranked evidence is weakly separated from the next result.",
+                "The top-ranked evidence is weakly separated relative to "
+                "the score distribution.",
             )
 
         if confidence < 0.25:
@@ -392,13 +431,36 @@ class DiagnosisFirstActionPolicyBuilder(FailureConditionedActionPolicyBuilder):
             "training_filter": "evidence_rejected_only",
             "supported_top_k": list(self.SUPPORTED_TOP_K),
             "objective": {
-                "strategy": "counterfactual nDCG@K gain relative to current strategy at the same K",
-                "topk": "counterfactual nDCG@K minus retrieval-cost penalty",
+                "strategy": "counterfactual nDCG@10 gain relative to current strategy at the same retrieval depth",
+                "topk": "counterfactual nDCG@10 minus the existing development cost proxy",
                 "combined": "same current-state baseline for strategy and Top-K actions",
                 "cost_weight": self.cost_weight,
                 "minimum_gain": self.MIN_GAIN,
                 "minimum_win_rate": self.MIN_WIN_RATE,
                 "maximum_harm_rate": self.MAX_HARM_RATE,
+            },
+            "evaluation_protocol": {
+                "primary_metric": "nDCG@10",
+                "primary_cutoff": 10,
+                "cost_model_status": "provisional_top_k_ratio_proxy",
+            },
+            "evidence_calibrator": dict(
+                self.evidence_assessor.calibrator_provenance
+            ),
+            "diagnosis_parameters": {
+                "hybrid_rank_overlap_disagreement_below": (
+                    self.RANK_OVERLAP_DISAGREEMENT_THRESHOLD
+                ),
+                "normalized_rank_gap_uncertainty_below": (
+                    self.NORMALIZED_RANK_GAP_UNCERTAINTY_THRESHOLD
+                ),
+                "coverage_gap_definition": (
+                    "actual retrieved document count is below requested Top-K"
+                ),
+                "rank_overlap_definition": (
+                    "fraction of returned fused Top-K candidates present in "
+                    "both source rankings"
+                ),
             },
             "state_definition": [
                 "query_type",
@@ -407,15 +469,7 @@ class DiagnosisFirstActionPolicyBuilder(FailureConditionedActionPolicyBuilder):
                 "diagnosis",
                 "current_top_k",
             ],
-            "diagnosis_priority": [
-                "no_evidence",
-                "strategy_mismatch",
-                "retrieval_disagreement",
-                "coverage_gap",
-                "ranking_uncertainty",
-                "confidence_weakness",
-                "uncertain_failure",
-            ],
+            "diagnosis_priority": list(self.DIAGNOSIS_PRIORITY),
             "backoff_levels": [
                 {
                     "name": "exact",

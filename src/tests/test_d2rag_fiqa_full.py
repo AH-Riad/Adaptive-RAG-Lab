@@ -270,10 +270,27 @@ def main():
             )
         )
 
+        print(
+            "Precision@10:",
+            round(values["precision_at_10"], 4)
+        )
+        print(
+            "Recall@10:",
+            round(values["recall_at_10"], 4)
+        )
+        print(
+            "MRR@10:",
+            round(values["mrr_at_10"], 4)
+        )
+        print(
+            "nDCG@10 (primary):",
+            round(values["ndcg_at_10"], 4)
+        )
+
     path = runner.save(
         results,
         filename=(
-            "fiqa_d2rag_v2_results.json"
+            "fiqa_d2rag_v7_test_results.json"
         )
     )
 

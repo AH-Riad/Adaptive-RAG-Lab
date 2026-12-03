@@ -1,4 +1,5 @@
 import json
+import math
 
 
 class EvidenceCalibrationAnalyzer:
@@ -32,18 +33,13 @@ class EvidenceCalibrationAnalyzer:
         )
 
     @staticmethod
-    def _actual_relevance(
-        result
-    ) -> int:
-
-        return int(
-            float(
-                result.get(
-                    "recall_at_5",
-                    0.0
-                )
-            ) > 0.0
-        )
+    def _actual_relevance(result) -> int:
+        # v2 benchmark records store the same query-type-aware sufficient-
+        # evidence target used to train the calibrator. Retain a legacy fallback
+        # for historical result files, but identify it in the report.
+        if "actual_sufficient_evidence" in result:
+            return int(bool(result["actual_sufficient_evidence"]))
+        return int(float(result.get("recall_at_5", 0.0)) > 0.0)
 
     def brier_score(self):
 
@@ -76,6 +72,17 @@ class EvidenceCalibrationAnalyzer:
             /
             len(self.results)
         )
+
+    def log_loss(self):
+        if not self.results:
+            return 0.0
+        epsilon = 1e-12
+        total = 0.0
+        for result in self.results:
+            probability = min(1.0 - epsilon, max(epsilon, float(result.get("evidence_confidence", 0.0))))
+            actual = self._actual_relevance(result)
+            total += -(actual * math.log(probability) + (1 - actual) * math.log(1.0 - probability))
+        return total / len(self.results)
 
     def expected_calibration_error(self):
 
@@ -399,8 +406,15 @@ class EvidenceCalibrationAnalyzer:
             "queries":
                 len(self.results),
 
+            "target_definition": (
+                "actual_sufficient_evidence when present; legacy recall_at_5 > 0 fallback otherwise"
+            ),
+
             "brier_score":
                 self.brier_score(),
+
+            "log_loss":
+                self.log_loss(),
 
             "expected_calibration_error":
                 self.expected_calibration_error(),

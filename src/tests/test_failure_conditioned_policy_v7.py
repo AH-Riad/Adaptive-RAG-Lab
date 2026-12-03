@@ -48,3 +48,20 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def test_v7_diagnosis_priority_metadata_matches_runtime_branch_order():
+    builder = DiagnosisFirstActionPolicyBuilder.__new__(DiagnosisFirstActionPolicyBuilder)
+    assert builder.DIAGNOSIS_PRIORITY == (
+        "no_evidence",
+        "lexical_strategy_mismatch",
+        "semantic_strategy_mismatch",
+        "ambiguous_strategy_risk",
+        "comparison_coverage_risk",
+        "retrieval_disagreement",
+        "coverage_gap",
+        "ranking_uncertainty",
+        "very_weak_evidence",
+        "weak_evidence",
+        "uncertain_failure",
+    )

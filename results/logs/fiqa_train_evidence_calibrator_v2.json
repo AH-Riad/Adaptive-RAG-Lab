@@ -1,0 +1,222 @@
+{
+  "calibration_intercept": 0.02254041166437916,
+  "calibration_method": "Platt scaling on held-out query groups",
+  "calibration_slope": 0.9880274757369186,
+  "coefficients": [
+    0.035644107510216565,
+    -0.2625424428693119,
+    0.7205270904512756,
+    0.8820215932874228,
+    -0.1512660922083057,
+    0.2588099130668501,
+    0.08428170881739766,
+    0.08428170881739766,
+    0.4459843090942474,
+    -0.7183822242579638,
+    0.27239791516388195,
+    0.256500422790491,
+    -0.5071770936713117,
+    -0.1829009914306283,
+    0.3565400774040686,
+    0.0,
+    0.0,
+    -0.40565266072459033
+  ],
+  "dataset": "fiqa",
+  "feature_names": [
+    "top1_score",
+    "top3_mean",
+    "top5_mean",
+    "score_std",
+    "top1_top2_gap",
+    "top1_top5_gap",
+    "retrieved_count",
+    "retrieval_depth",
+    "strategy_dense",
+    "strategy_bm25",
+    "strategy_hybrid",
+    "query_type_lexical",
+    "query_type_semantic",
+    "query_type_comparison",
+    "query_type_ambiguous",
+    "query_type_technical",
+    "query_type_multi_hop",
+    "dense_bm25_rank_overlap"
+  ],
+  "intercept": -0.6643295506461991,
+  "mean": [
+    0.7629442870003019,
+    0.6949886942172215,
+    0.6658854619592436,
+    0.0648356515873804,
+    0.08157456705128686,
+    0.1581644043892488,
+    8.2,
+    8.2,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.2781818181818182,
+    0.36068181818181816,
+    0.04363636363636364,
+    0.3175,
+    0.0,
+    0.0,
+    0.05820050505050323
+  ],
+  "metadata": {
+    "base_model": {
+      "class": "sklearn.linear_model.LogisticRegression",
+      "class_weight": null,
+      "max_iter": 2000,
+      "random_state": 42
+    },
+    "data_manifest": [
+      {
+        "path": "datasets/external/fiqa/corpus.jsonl",
+        "sha256": "ff593e4df9933955dc3af83be0c3fa28ac7465f627e08c2e53593e734d506517",
+        "size_bytes": 47949497
+      },
+      {
+        "path": "datasets/external/fiqa/queries.jsonl",
+        "sha256": "eede1e61d4a0188940239b53ebc2da91f577a6a34679c812d1eb9090c29877bc",
+        "size_bytes": 706247
+      },
+      {
+        "path": "datasets/external/fiqa/qrels/train.tsv",
+        "sha256": "e46a99529aa61b12e086a5c057e4e0ecaeda9502e53d5fe855efce778f1ec59a",
+        "size_bytes": 209842
+      },
+      {
+        "path": "datasets/external/fiqa/qrels/dev.tsv",
+        "sha256": "03b27e547cd29dc721c3b93ce8ddd70df6b2d0ce954d8ef3659d386e8cd72c11",
+        "size_bytes": 18327
+      },
+      {
+        "path": "datasets/processed/fiqa_all-MiniLM-L6-v2_embeddings.npy",
+        "sha256": "7b4e57b2ef153c6513c30c269e07b0fa052d2d508a8d5d762eed60ebaf185db6",
+        "size_bytes": 88532096
+      },
+      {
+        "path": "datasets/processed/fiqa_all-MiniLM-L6-v2_embedding_metadata.pkl",
+        "sha256": "15af42785f2705aea6faa2ec92ecb4e5ecece6275f3a3e7d10e523ffeea24efe",
+        "size_bytes": 508292
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_metadata.pkl",
+        "sha256": "c7e9b2acd622fcbfa16c2cde7569c61b5f2bc2bf482b39fb010116b7642c5f95",
+        "size_bytes": 508235
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_index/data.csc.index.npy",
+        "sha256": "391eab4bf2f5a55658217869c98400f5d33ad9dc2916015a6e8b000fbc101d73",
+        "size_bytes": 15200652
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_index/indices.csc.index.npy",
+        "sha256": "8393d24d0d1bf993b9a341efece1c8083f87fc646b27a9947e44ef6676269fdd",
+        "size_bytes": 15200652
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_index/indptr.csc.index.npy",
+        "sha256": "b4bb1318c3310983179086da77bbbbe932334050a6aad790b07fbeb236ae752c",
+        "size_bytes": 642400
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_index/params.index.json",
+        "sha256": "7d4a38c336da258c199f5bf2dee76ecc9e3a67da78c188ed04bb5ba9d6d995cd",
+        "size_bytes": 235
+      },
+      {
+        "path": "datasets/processed/fiqa_bm25s_index/vocab.index.json",
+        "sha256": "e46db824e32d788dbae3939747fc3ca14108d8d93afd166a46b2541774cba56e",
+        "size_bytes": 1376601
+      }
+    ],
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "hybrid_fusion_method": "weighted (matches current benchmark runtime configuration)",
+    "label_definition": "At least the query-type-specific minimum number of retrieved documents has a strictly positive BEIR qrels relevance grade at the evaluated Top-K. The minimum is two for comparison, multi_hop, and semantic queries; one otherwise.",
+    "package_versions": {
+      "beir": "2.2.0",
+      "bm25s": "0.3.10",
+      "numpy": "2.5.1",
+      "scikit-learn": "1.9.0",
+      "sentence-transformers": "5.6.1"
+    },
+    "platt_model": {
+      "C": 1000000.0,
+      "class": "sklearn.linear_model.LogisticRegression",
+      "class_weight": null,
+      "max_iter": 2000,
+      "random_state": 42
+    },
+    "probability_calibration_split": "query-group holdout from train",
+    "query_grouping_key": "BEIR query_id",
+    "strategies": [
+      "dense",
+      "bm25",
+      "hybrid"
+    ],
+    "threshold_objective": "maximum dev F1; ties prefer precision then higher threshold",
+    "threshold_selection_split": "dev",
+    "top_k_values": [
+      3,
+      5,
+      8,
+      10,
+      15
+    ]
+  },
+  "scale": [
+    0.19393685102988575,
+    0.18420379825165176,
+    0.18181541237469065,
+    0.04726147548695106,
+    0.09545029669089429,
+    0.12288168816036288,
+    4.166533331200126,
+    4.166533331200126,
+    0.4714045207912615,
+    0.4714045207912615,
+    0.4714045207912615,
+    0.4481034414225553,
+    0.480198338413336,
+    0.20428468225738833,
+    0.4655037593834197,
+    1.0,
+    1.0,
+    0.13131157058214962
+  ],
+  "schema_version": 2,
+  "threshold": 0.32272335665215873,
+  "threshold_metrics": {
+    "f1": 0.6529508935275566,
+    "false_negative": 619,
+    "false_positive": 1692,
+    "objective": "f1",
+    "positive_rate": 0.3724,
+    "precision": 0.5623383341955509,
+    "recall": 0.778374507697816,
+    "sample_count": 7500,
+    "threshold": 0.32272335665215873,
+    "true_negative": 3015,
+    "true_positive": 2174
+  },
+  "threshold_selection_split": "dev",
+  "training_metadata": {
+    "calibration_fraction": 0.2,
+    "calibration_method": "Platt scaling on held-out query groups",
+    "calibration_positive_rate": 0.37993939393939397,
+    "calibration_query_group_count": 1100,
+    "calibration_query_group_sha256": "a3673217e509c0263420dce624d37b33896d83ed104e3cf0c99ea67e5406e27b",
+    "calibration_sample_count": 16500,
+    "positive_rate": 0.3769090909090909,
+    "query_group_count": 4400,
+    "random_state": 42,
+    "sample_count": 66000,
+    "split_method": "GroupShuffleSplit",
+    "training_query_group_sha256": "3b272dd4bc49244e8a1aa6a151b9c3ba51bbf97efd7593754e8eda5df12a2715"
+  },
+  "training_split": "train",
+  "version": "v2"
+}
